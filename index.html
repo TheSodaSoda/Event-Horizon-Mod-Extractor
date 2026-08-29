@@ -1,0 +1,403 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Event Horizon Mod Extractor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        body{background:#008080;font-family:'MS Sans Serif','Segoe UI',Tahoma,sans-serif;font-size:16px;margin:0;padding:0;display:flex;justify-content:center;align-items:center;height:100vh;box-sizing:border-box;color:#000}
+        .window{background:#c0c0c0;width:95vw;max-width:1000px;height:95vh;max-height:900px;display:flex;flex-direction:column;border-top:2px solid #fff;border-left:2px solid #fff;border-right:2px solid #000;border-bottom:2px solid #000;box-shadow:inset 2px 2px #dfdfdf,inset -2px -2px #808080;padding:3px;box-sizing:border-box}
+        .title-bar{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;padding:6px 8px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;font-size:16px;letter-spacing:1px}
+        .title-text-btn{background:#c0c0c0;border-top:2px solid #fff;border-left:2px solid #fff;border-right:2px solid #000;border-bottom:2px solid #000;padding:2px 10px;font-size:13px;font-weight:bold;color:#000;cursor:pointer;box-shadow:inset 1px 1px #dfdfdf,inset -1px -1px #808080;font-family:Arial,sans-serif;margin-left:5px;user-select:none}
+        .title-text-btn:active{border-top:2px solid #000;border-left:2px solid #000;border-right:2px solid #fff;border-bottom:2px solid #fff;box-shadow:inset 1px 1px #808080}
+        .title-bar-btn{background:#c0c0c0;border-top:2px solid #fff;border-left:2px solid #fff;border-right:2px solid #000;border-bottom:2px solid #000;width:24px;height:22px;font-size:14px;font-weight:bold;line-height:18px;text-align:center;color:#000;cursor:pointer;box-shadow:inset 1px 1px #dfdfdf,inset -1px -1px #808080;font-family:Arial,sans-serif;margin-left:4px}
+        .title-bar-btn:active{border-top:2px solid #000;border-left:2px solid #000;border-right:2px solid #fff;border-bottom:2px solid #fff;box-shadow:inset 1px 1px #808080}
+        .window-body{padding:15px;display:flex;flex-direction:column;flex:1;gap:15px;overflow:hidden}
+        .controls{display:flex;flex-wrap:wrap;gap:15px;align-items:center}
+        button.main-btn{background:#c0c0c0;border-top:2px solid #fff;border-left:2px solid #fff;border-right:2px solid #000;border-bottom:2px solid #000;box-shadow:inset 1px 1px #dfdfdf,inset -1px -1px #808080;padding:12px 20px;font-family:'MS Sans Serif',Tahoma,sans-serif;font-size:16px;font-weight:bold;cursor:pointer;flex:1;min-width:150px}
+        button.main-btn:active:not(:disabled){border-top:2px solid #000;border-left:2px solid #000;border-right:2px solid #fff;border-bottom:2px solid #fff;box-shadow:inset 1px 1px #808080}
+        button.main-btn:disabled{color:#808080;text-shadow:1px 1px #fff;cursor:not-allowed}
+        #fileInput{font-family:inherit;font-size:16px;flex:2;min-width:250px;background:#fff;border:2px inset #dfdfdf;padding:8px}
+        #log{background:#fff;border-top:2px solid #808080;border-left:2px solid #808080;border-right:2px solid #fff;border-bottom:2px solid #fff;box-shadow:inset 2px 2px #000,inset -2px -2px #dfdfdf;flex:1;overflow-y:auto;padding:12px;font-family:'Courier New',Courier,monospace;font-size:15px;line-height:1.5;white-space:pre-wrap}
+        .overlay{position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.6);z-index:1000;display:none;justify-content:center;align-items:center}
+        .modal{width:700px;max-width:95vw;max-height:90vh}
+        .modal-scroll-area{overflow-y:auto;padding:10px;background:#fff;border-top:2px solid #808080;border-left:2px solid #808080;border-right:2px solid #fff;border-bottom:2px solid #fff;box-shadow:inset 2px 2px #000,inset -2px -2px #dfdfdf;flex:1;font-size:14px;line-height:1.5}
+        .modal-scroll-area h3{color:#000080;margin:15px 0 5px 0;font-size:18px;border-bottom:1px dotted #808080;padding-bottom:3px}
+        .modal-scroll-area h3:first-child{margin-top:0}
+        .modal-scroll-area h4{margin:15px 0 5px 0;font-size:15px;color:#333}
+        .modal-scroll-area ul,.modal-scroll-area ol{margin:5px 0 10px 0;padding-left:25px}
+        .modal-scroll-area li{margin-bottom:4px}
+        .modal-scroll-area p{margin:5px 0 10px 0}
+        .modal-scroll-area a{color:#0000ff;text-decoration:underline}
+        .modal-scroll-area a:hover{color:#ff0000}
+        .modal-scroll-area hr{border:0;border-top:1px solid #808080;border-bottom:1px solid #fff;margin:20px 0}
+        .modal-scroll-area code{background:#e0e0e0;padding:2px 4px;border:1px solid #c0c0c0;font-family:monospace}
+        .success{color:#008000;font-weight:bold}
+        .error{color:#ff0000;font-weight:bold}
+        .info{color:#0000ff}
+        .highlight{color:#800080;font-weight:bold}
+    </style>
+</head>
+<body>
+    <div class="window">
+        <div class="title-bar">
+            <span>Event Horizon Mod Extractor</span>
+            <div style="display:flex;">
+                <div class="title-text-btn" id="btnInstructions">Instructions</div>
+                <div class="title-text-btn" id="btnCredits">Credits</div>
+                <div class="title-text-btn" id="btnGithub">GitHub</div>
+            </div>
+        </div>
+        <div class="window-body">
+            <div class="controls">
+                <input type="file" id="fileInput" />
+                <button class="main-btn" id="unpackBtn">Unpack</button>
+            </div>
+            <div id="log">Ready.<br></div>
+        </div>
+    </div>
+
+    <div id="modalOverlay" class="overlay">
+        <div id="modalInstructions" class="window modal" style="display:none;">
+            <div class="title-bar"><span>Instructions</span><div class="title-bar-btn" onclick="closeModals()">X</div></div>
+            <div class="window-body">
+                <div class="modal-scroll-area">
+                    <h3>English</h3>
+                    <h4>Purpose</h4>
+                    <ul>
+                        <li><b>Mod Unpacking:</b> Extract mod files into a clean and structured <code>.zip</code> archive.</li>
+                        <li><b>Learn Modding:</b> Inspect the internal structure of game components (ships, weapons, devices, satellites, technologies, quests, and settings).</li>
+                        <li><b>Edit and Adapt:</b> Quickly extract assets to tweak existing mods or update them for newer game versions.</li>
+                        <li><b>Create Custom Mods:</b> Build your own projects using ready-made examples as a reference.</li>
+                    </ul>
+                    <h4>How to Use</h4>
+                    <ol>
+                        <li>Open the tool.</li>
+                        <li>Click the file input field and select your mod file.</li>
+                        <li>Click the <b>Unpack</b> button.</li>
+                        <li>Wait for the extraction process to complete in the log window.</li>
+                        <li>The extracted archive will download automatically.</li>
+                    </ol>
+                    <h4>Where to Find Game Mods</h4>
+                    <ul>
+                        <li><a href="https://itch.io/game-mods/tag-event-horizon" target="_blank">Event Horizon Mods on itch.io</a></li>
+                        <li>In the dedicated modding channels on the <a href="https://discordapp.com/invite/yFFvF7m" target="_blank">Official Discord Server</a></li>
+                    </ul>
+                    <h4>Useful Modding Tools</h4>
+                    <ul>
+                        <li><a href="https://github.com/PavelZinchenko/EventHorizon-Editor" target="_blank">EventHorizon-Editor (Official)</a> — the official game content editor by the developer.</li>
+                        <li><a href="https://github.com/juh9870/EventHorizon-Editor" target="_blank">EventHorizon-Editor (Fork by juh9870)</a> — an extended community fork of the editor.</li>
+                    </ul>
+                    <hr>
+                    <h3>中文</h3>
+                    <h4>主要用途</h4>
+                    <ul>
+                        <li><b>解包模组：</b>将模组文件提取为结构清晰的 <code>.zip</code> 压缩包。</li>
+                        <li><b>学习模组制作：</b>查看游戏内各组件的底层结构（飞船、武器、模块、卫星、科技树、任务及游戏设置）。</li>
+                        <li><b>编辑与适配：</b>快速提取资源以修改现有模组，或将其适配至最新的游戏版本。</li>
+                        <li><b>制作原创模组：</b>基于现有参考范例创建属于自己的模组项目。</li>
+                    </ul>
+                    <h4>使用方法</h4>
+                    <ol>
+                        <li>打开工具。</li>
+                        <li>点击文件选择框，选择需要解包的模组文件。</li>
+                        <li>点击 <b>Unpack</b>（解包）按钮。</li>
+                        <li>在日志窗口中等待解包处理完成。</li>
+                        <li>解包完成后的压缩包将自动下载。</li>
+                    </ol>
+                    <h4>模组下载渠道</h4>
+                    <ul>
+                        <li><a href="https://itch.io/game-mods/tag-event-horizon" target="_blank">itch.io 上的 Event Horizon 模组专区</a></li>
+                        <li><a href="https://discordapp.com/invite/yFFvF7m" target="_blank">官方 Discord 服务器</a> 中的专属模组频道</li>
+                    </ul>
+                    <h4>模组制作推荐工具</h4>
+                    <ul>
+                        <li><a href="https://github.com/PavelZinchenko/EventHorizon-Editor" target="_blank">EventHorizon-Editor（官方版）</a> — 原作者提供的官方游戏内容编辑器。</li>
+                        <li><a href="https://github.com/juh9870/EventHorizon-Editor" target="_blank">EventHorizon-Editor（juh9870 分支版）</a> — 由社区维护的功能拓展编辑器。</li>
+                    </ul>
+                </div>
+                <div style="display:flex;justify-content:center;"><button class="main-btn" onclick="closeModals()" style="max-width:150px;">Close</button></div>
+            </div>
+        </div>
+
+        <div id="modalCredits" class="window modal" style="display:none;">
+            <div class="title-bar"><span>Credits & Links</span><div class="title-bar-btn" onclick="closeModals()">X</div></div>
+            <div class="window-body">
+                <div class="modal-scroll-area">
+                    <h3>English</h3>
+                    <h4>Based On</h4>
+                    <p>The extractor logic, data structures, and parsing are based on the following projects:</p>
+                    <ul>
+                        <li><a href="https://github.com/juh9870/eh_compiler/tree/main" target="_blank">eh_compiler (juh9870)</a></li>
+                        <li><a href="https://github.com/PavelZinchenko/DatabaseCodeGenerator" target="_blank">DatabaseCodeGenerator (Pavel Zinchenko)</a></li>
+                        <li><a href="https://github.com/PavelZinchenko/EventHorizon-Editor" target="_blank">EventHorizon-Editor (Pavel Zinchenko)</a></li>
+                    </ul>
+                    <h4>About Event Horizon</h4>
+                    <p><b>Event Horizon</b> is a 2D action RPG in open space developed by Pavel Zinchenko. Explore the galaxy, upgrade ships, unlock blueprints, research technologies, and fight alien fleets.</p>
+                    <ul>
+                        <li><a href="https://play.google.com/store/apps/details?id=com.ZipasGames.EventHorizon" target="_blank">Google Play (Android)</a></li>
+                        <li><a href="https://apps.apple.com/us/app/event-horizon-cosmic-rpg/id1098794574" target="_blank">App Store (iOS)</a></li>
+                        <li><a href="https://store.steampowered.com/app/465000/Event_Horizon/" target="_blank">Steam (PC)</a></li>
+                        <li><a href="https://pavel-zinchenko.itch.io/event-horizon" target="_blank">itch.io (Web / Android / PC)</a> — free version</li>
+                        <li><a href="https://github.com/PavelZinchenko/event-horizon-main" target="_blank">Source Code & Releases on GitHub</a></li>
+                    </ul>
+                    <h4>Community and Support</h4>
+                    <ul>
+                        <li><a href="https://discordapp.com/invite/yFFvF7m" target="_blank">Event Horizon Discord Server</a></li>
+                        <li><a href="https://vk.com/club90031290" target="_blank">VK Community</a></li>
+                        <li><a href="https://github.com/PavelZinchenko/event-horizon-main/issues" target="_blank">Bug Tracker & Suggestions (GitHub Issues)</a></li>
+                        <li>Official Support Email: <a href="mailto:help.eventhorizon@gmail.com">help.eventhorizon@gmail.com</a></li>
+                    </ul>
+                    <h4>Credits & Acknowledgments</h4>
+                    <ul>
+                        <li><b><a href="https://github.com/Crdguy" target="_blank">Crdguy</a></b> and <b><a href="https://github.com/juh9870" target="_blank">juh9870</a></b> — for consultations regarding the mod system structure.</li>
+                        <li><b>Tree</b> (<code>tree03</code> on Discord) — for testing and valuable feedback.</li>
+                        <li><b><a href="https://github.com/PavelZinchenko" target="_blank">Pavel Zinchenko</a></b> — for creating <i>Event Horizon</i> and supporting the modding community.</li>
+                    </ul>
+                    <hr>
+                    <h3>中文</h3>
+                    <h4>基于以下项目开发</h4>
+                    <p>本解包器的运行逻辑、数据结构定义与解析机制参考了以下开源项目：</p>
+                    <ul>
+                        <li><a href="https://github.com/juh9870/eh_compiler/tree/main" target="_blank">eh_compiler (juh9870)</a></li>
+                        <li><a href="https://github.com/PavelZinchenko/DatabaseCodeGenerator" target="_blank">DatabaseCodeGenerator (Pavel Zinchenko)</a></li>
+                        <li><a href="https://github.com/PavelZinchenko/EventHorizon-Editor" target="_blank">EventHorizon-Editor (Pavel Zinchenko)</a></li>
+                    </ul>
+                    <h4>关于游戏 Event Horizon (事件视界)</h4>
+                    <p><b>Event Horizon</b> 是由独立开发者 Pavel Zinchenko 开发的 2D 太空开放世界动作 RPG 游戏。在浩瀚的星系中探索、改装战舰、收集蓝图、研发科技树并迎击外星舰队。</p>
+                    <ul>
+                        <li><a href="https://play.google.com/store/apps/details?id=com.ZipasGames.EventHorizon" target="_blank">Google Play (Android)</a></li>
+                        <li><a href="https://apps.apple.com/us/app/event-horizon-cosmic-rpg/id1098794574" target="_blank">App Store (iOS)</a></li>
+                        <li><a href="https://store.steampowered.com/app/465000/Event_Horizon/" target="_blank">Steam (PC)</a></li>
+                        <li><a href="https://pavel-zinchenko.itch.io/event-horizon" target="_blank">itch.io (Web / Android / PC)</a> — 免费版本</li>
+                        <li><a href="https://github.com/PavelZinchenko/event-horizon-main" target="_blank">GitHub 源代码与最新发布页</a></li>
+                    </ul>
+                    <h4>社区与支持</h4>
+                    <ul>
+                        <li><a href="https://discordapp.com/invite/yFFvF7m" target="_blank">Event Horizon 官方 Discord 社区</a></li>
+                        <li><a href="https://vk.com/club90031290" target="_blank">VK 官方群组</a></li>
+                        <li><a href="https://github.com/PavelZinchenko/event-horizon-main/issues" target="_blank">问题反馈与建议 (GitHub Issues)</a></li>
+                        <li>官方支持邮箱：<a href="mailto:help.eventhorizon@gmail.com">help.eventhorizon@gmail.com</a></li>
+                    </ul>
+                    <h4>特别鸣谢 (Credits)</h4>
+                    <ul>
+                        <li><b><a href="https://github.com/Crdguy" target="_blank">Crdguy</a></b> 与 <b><a href="https://github.com/juh9870" target="_blank">juh9870</a></b> — 提供有关模组系统底层结构的咨询与参考。</li>
+                        <li><b>Tree</b>（Discord 用户名：<code>tree03</code>） — 参与工具测试并提供反馈。</li>
+                        <li><b><a href="https://github.com/PavelZinchenko" target="_blank">Pavel Zinchenko</a></b> — 创作了出色的 <i>Event Horizon</i> 游戏并对模组社区给予大力支持。</li>
+                    </ul>
+                </div>
+                <div style="display:flex;justify-content:center;"><button class="main-btn" onclick="closeModals()" style="max-width:150px;">Close</button></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openModal(id){document.getElementById('modalOverlay').style.display='flex';document.getElementById('modalInstructions').style.display='none';document.getElementById('modalCredits').style.display='none';document.getElementById(id).style.display='flex'}
+        function closeModals(){document.getElementById('modalOverlay').style.display='none'}
+        document.getElementById('modalOverlay').addEventListener('click',function(e){if(e.target===this)closeModals()});
+        document.getElementById('btnInstructions').onclick=()=>openModal('modalInstructions');
+        document.getElementById('btnCredits').onclick=()=>openModal('modalCredits');
+        document.getElementById('btnGithub').onclick=()=>window.open('https://github.com/TheSodaSoda/Event-Horizon-Mod-Extractor','_blank');
+
+        window.onerror=function(msg,url,line){log(`FATAL: ${msg} (Line ${line})`,"error")};
+        window.onunhandledrejection=function(e){log(`UNHANDLED: ${e.reason}`,"error")};
+
+        function log(msg,type=''){
+            const logEl=document.getElementById('log');
+            logEl.innerHTML+=`<span class="${type}">${msg}</span><br>`;
+            logEl.scrollTop=logEl.scrollHeight;
+        }
+
+        const ItemTypeMap={1:"Component",2:"Device",3:"Weapon",4:"Ammunition/Obsolete",5:"Dronebay",6:"Ship",7:"Satellite",8:"Ship/Builds",9:"Satellite/Builds",10:"Technology",11:"Component/Stats",12:"Component/Modifications",13:"Skill",14:"Faction",15:"Quests",16:"Quests/Loot",18:"Quests/Fleets",19:"Quests/Characters",20:"Quests/Items",25:"Ammunition",26:"Ammunition/Effects",27:"Ammunition/Bullets",28:"Ai/Behaviors",29:"Prefabs",30:"Quests/CombatRules",31:"Component/StatUpgrades",32:"StatUpgradeTemplate",35:"Component/Tags",100:"ShipSettings",101:"GalaxySettings",102:"DatabaseSettings",103:"ExplorationSettings",105:"ShipModSettings",106:"SpecialEventSettings",107:"SkillSettings",108:"DebugSettings",109:"CombatSettings",110:"UiSettings",111:"FactionsSettings",112:"MusicPlaylist",113:"ResearchSetting",114:"PvpSettings",117:"LocalizationSettings",118:"WeaponSlots"};
+
+        function nextRandomByte(state){
+            state.z=(Math.imul(36969,state.z&0xFFFF)+(state.z>>>16))>>>0;
+            state.w=(Math.imul(18000,state.w&0xFFFF)+(state.w>>>16))>>>0;
+            return (((state.z<<16)>>>0)+state.w)&0xFF;
+        }
+
+        class BinaryReader{
+            constructor(buffer){this.view=new DataView(buffer.buffer,buffer.byteOffset,buffer.byteLength);this.offset=0;this.decoder=new TextDecoder("utf-8")}
+            readByte(){if(this.offset>=this.view.byteLength)throw new Error("EOF");return this.view.getUint8(this.offset++)}
+            readInt32(){if(this.offset+4>this.view.byteLength)throw new Error("EOF");let v=this.view.getInt32(this.offset,true);this.offset+=4;return v}
+            readBytes(len){if(len<0||this.offset+len>this.view.byteLength)throw new Error("OOB");let b=new Uint8Array(this.view.buffer,this.view.byteOffset+this.offset,len);this.offset+=len;return b}
+            readString(){let len=this.readInt32();if(len===0)return "";if(len<0||len>5000000)throw new Error(`Bad len: ${len}`);return this.decoder.decode(this.readBytes(len))}
+            get isEOF(){return this.offset>=this.view.byteLength}
+        }
+
+        function getCleanName(str,locMap={}){
+            if(str==null)return null;
+            let s=String(str).trim();
+            if(s==='')return null;
+            s=s.replace(/<[^>]*>/g,'');
+            if(s.startsWith('$')){
+                let key=s.substring(1);
+                s=locMap[key]?locMap[key]:key;
+                s=String(s).replace(/<[^>]*>/g,'');
+            }
+            if(s.length>50)s=s.substring(0,50).trim();
+            s=s.replace(/[\s<>:"/\\|?*\x00-\x1F]+/g,'_').replace(/^_+|_+$/g,'');
+            return s===''?null:s;
+        }
+
+        document.getElementById('unpackBtn').addEventListener('click',async function(){
+            try{
+                this.disabled=true;
+                const fileInput=document.getElementById('fileInput');
+                if(!fileInput.files.length){log("Select file.","error");return}
+                const file=fileInput.files[0];
+                document.getElementById('log').innerHTML=''; 
+                log(`START: ${file.name}`,"info");
+                
+                const data=new Uint8Array(await file.arrayBuffer());
+                const hasHeader=(data.length>4&&new DataView(data.buffer).getUint32(0,true)===0xDA7ABA5E);
+                const offset=hasHeader?4:0;
+                const payloadSize=data.length-(hasHeader?5:1);
+                
+                log(`Decrypting...`);
+                let state={w:(0x12345678^payloadSize)>>>0,z:(0x87654321^payloadSize)>>>0};
+                let compressedData=new Uint8Array(payloadSize);
+                for(let i=0;i<payloadSize;i++){compressedData[i]=data[offset+i]^nextRandomByte(state)}
+
+                log(`Inflating...`);
+                let uncompressedData;
+                try{uncompressedData=pako.inflate(compressedData)}catch(e){throw new Error("Zlib Error.")}
+
+                log("Parsing...","info");
+                let reader=new BinaryReader(uncompressedData);
+                let metadata={name:"Unknown",id:"Unknown"};
+
+                if(hasHeader){
+                    reader.readInt32();metadata.name=reader.readString();metadata.id=reader.readString();reader.readInt32();reader.readInt32();
+                }else{
+                    metadata.name=reader.readString();metadata.id=reader.readString();
+                }
+
+                let files=[];
+                while(!reader.isEOF){
+                    let type=reader.readByte();
+                    if(type===0)break;
+                    if(type===1){
+                        let len=reader.readInt32();let bytes=reader.readBytes(len);
+                        files.push({type:1,text:new TextDecoder("utf-8").decode(bytes)});
+                    }else if(type>=2&&type<=5){
+                        let fname=reader.readString();let len=reader.readInt32();let bytes=reader.readBytes(len);
+                        files.push({type,fname,bytes});
+                    }else{
+                        throw new Error(`Unknown type: ${type}`);
+                    }
+                }
+
+                log("Searching for Localization definitions...","info");
+                let localizationMap={};
+                for(let f of files){
+                    if(f.type===3&&f.fname.toLowerCase().includes('english')){
+                        let xmlText=new TextDecoder("utf-8").decode(f.bytes);
+                        let regex=/<string\s+name="([^"]+)">([^<]+)<\/string>/g;
+                        let match;
+                        while((match=regex.exec(xmlText))!==null){localizationMap[match[1]]=match[2]}
+                        log(`Found English localization! Loaded ${Object.keys(localizationMap).length} translation keys.`,"success");
+                        break;
+                    }
+                }
+
+                log("Sorting & Structuring...","info");
+                let zip=new JSZip();
+                zip.file("id",`${metadata.name}\n${metadata.id}`);
+
+                let shipMap={},satMap={},componentMap={},factionMap={};
+                let parsedJsonList=[],fileCounts={};
+                const addCount=(folderName)=>fileCounts[folderName]=(fileCounts[folderName]||0)+1;
+
+                for(let f of files){
+                    if(f.type===1){
+                        try{
+                            let obj=JSON.parse(f.text);
+                            parsedJsonList.push({valid:true,obj,text:f.text});
+                            let bestRawName=obj.Name||obj.Description;
+                            if(obj.ItemType===1&&obj.Id!==undefined)componentMap[obj.Id]=getCleanName(bestRawName,localizationMap)||obj.Id;
+                            if(obj.ItemType===6&&obj.Id!==undefined)shipMap[obj.Id]=getCleanName(bestRawName,localizationMap)||obj.Id;
+                            if(obj.ItemType===7&&obj.Id!==undefined)satMap[obj.Id]=getCleanName(bestRawName,localizationMap)||obj.Id;
+                            if(obj.ItemType===14&&obj.Id!==undefined)factionMap[obj.Id]=getCleanName(bestRawName,localizationMap)||obj.Id;
+                        }catch(e){
+                            parsedJsonList.push({valid:false,text:f.text});
+                        }
+                    }else if(f.type===2){
+                        zip.folder("Images").file(f.fname,f.bytes);addCount("Images");
+                    }else if(f.type===3){
+                        zip.folder("Localization").file(f.fname.endsWith('.xml')?f.fname:f.fname+'.xml',f.bytes);addCount("Localization");
+                    }else if(f.type===4||f.type===5){
+                        let ext=f.type===4?'.wav':'.ogg';
+                        zip.folder("Music").file(f.fname.endsWith(ext)?f.fname:f.fname+ext,f.bytes);addCount("Music");
+                    }
+                }
+
+                let unknownCount=1;
+                for(let jf of parsedJsonList){
+                    let folder="UnknownData";
+                    let saveName=`data_${unknownCount++}.json`;
+
+                    if(jf.valid){
+                        let obj=jf.obj,type=obj.ItemType;
+                        let bestRawName=obj.Name||obj.Description;
+                        let cName=getCleanName(bestRawName,localizationMap);
+                        let cId=getCleanName(obj.Id,localizationMap);
+
+                        if(type!==undefined){
+                            if(type>=100)folder="Settings";
+                            else if(ItemTypeMap[type])folder=ItemTypeMap[type];
+                            else folder=`Type_${type}`;
+                        }
+
+                        if(type>=100&&ItemTypeMap[type]){
+                            saveName=`${ItemTypeMap[type]}.json`;
+                        }else if(type===8){
+                            let shipName=shipMap[obj.ShipId]||"UnknownShip";
+                            saveName=`${shipName}_build_${cId||'NoId'}.json`;
+                        }else if(type===9){
+                            let satName=satMap[obj.SatelliteId]||"UnknownSatellite";
+                            saveName=`${satName}_build_${cId||'NoId'}.json`;
+                        }else if(type===10){
+                            let techType=obj.Type!==undefined?obj.Type:0;
+                            let typeStr=techType===0?"Component":(techType===1?"Ship":(techType===2?"Satellite":"Type"+techType));
+                            let itemName=obj.ItemId!==undefined?obj.ItemId:"UnknownItem";
+                            if(techType===0&&componentMap[obj.ItemId])itemName=componentMap[obj.ItemId];
+                            else if(techType===1&&shipMap[obj.ItemId])itemName=shipMap[obj.ItemId];
+                            else if(techType===2&&satMap[obj.ItemId])itemName=satMap[obj.ItemId];
+                            let factionStr=obj.Faction!==undefined?(factionMap[obj.Faction]||obj.Faction):"NoFaction";
+                            saveName=`Tech_${factionStr}_${typeStr}_${itemName}.json`;
+                        }else{
+                            if(cName)saveName=`${cName}.json`;
+                            else if(cId)saveName=`${cId}.json`;
+                        }
+                    }
+                    zip.folder(folder).file(saveName,jf.text);
+                    addCount(folder);
+                }
+
+                let statLog="\n=== EXTRACTION STATS ===\n";
+                const sortedKeys=Object.keys(fileCounts).sort();
+                for(let key of sortedKeys){statLog+=`[${key}] : ${fileCounts[key]} files\n`}
+                statLog+="========================\n";
+                log(statLog,"highlight");
+
+                log("Zipping...","info");
+                const zipBlob=await zip.generateAsync({type:"blob"});
+                const url=window.URL.createObjectURL(zipBlob);
+                const a=document.createElement("a");
+                a.href=url;
+                a.download=`Unpacked_${metadata.id||'Mod'}.zip`;
+                a.click();
+                window.URL.revokeObjectURL(url);
+                log("DONE!","success");
+            }catch(err){
+                log(`ERR: ${err.message}`,"error");
+            }finally{
+                this.disabled=false;
+            }
+        });
+    </script>
+</body>
+</html>
